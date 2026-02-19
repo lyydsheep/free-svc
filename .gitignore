@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# pyenv
+.python-version
+
+# Vendor (large third-party repos, managed separately)
+vendor/
+
+# Model weights & large binary files
+*.pth
+*.pt
+*.bin
+*.onnx
+*.index
+
+# Data directories (user audio slices, temp files)
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Secrets / env
+.env
+.env.*
