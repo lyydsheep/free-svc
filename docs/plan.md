@@ -1,7 +1,7 @@
 # free-svc 项目执行计划
 
 > 目标：构建一个 SVC（歌声转换）服务，用户上传自己的声音样本，系统学习其音色，并将任意歌曲转换为该用户的声音演唱版本。
-> 最后更新：2026-02-19（Step 1.5 脚本编写完成，待验证）
+> 最后更新：2026-02-19（Step 1.6 完成，M2 脚本工具化完成）
 
 ---
 
@@ -94,11 +94,11 @@ M1 本地 Pipeline 跑通
 
 ### Step 1.6 — 混音脚本（`scripts/mix.py`）
 
-- [ ] 输入：`user_vocal.wav` + `inst.wav`
-- [ ] 音量归一化（将两轨 RMS 对齐）
-- [ ] 时间对齐检查（确认时长一致）
-- [ ] 合并为立体声输出
-- [ ] 导出为 `final_output.mp3`（320kbps）
+- [x] 输入：`user_vocal.wav` + `inst.wav`
+- [x] 音量归一化（RMS 对齐至 -20 dBFS，支持 `--vocal-gain` / `--inst-gain` 微调）
+- [x] 时间对齐检查（gap > 500ms 时警告，自动补静音对齐）
+- [x] 合并为立体声输出（inst 为底，vocal overlay）
+- [x] 导出为 MP3（默认 320kbps，支持 128k/192k/256k/320k）
 - [ ] 验证：完整试听最终成品
 
 ---
@@ -132,16 +132,17 @@ free-svc/
 
 ### Step 2.2 — 封装核心库（`svc/` 模块）
 
-- [ ] 将 M1 各脚本重构为可导入的 Python 模块
-- [ ] 统一错误处理和日志输出
-- [ ] 每个函数有明确的输入/输出类型签名
+- [x] 将 M1 各脚本重构为可导入的 Python 模块（`svc/preprocess.py` / `separate.py` / `train.py` / `infer.py` / `mix.py`）
+- [x] 统一错误处理和日志输出（module-level logger，无 basicConfig 副作用）
+- [x] 每个函数有明确的输入/输出类型签名（返回 Path 或 tuple[Path, Path]）
 
 ### Step 2.3 — CLI 入口（`cli.py`）
 
-- [ ] 使用 `click` 或 `argparse` 实现：
-  - `svc train --user-id <id> --audio-dir <dir>` → 训练用户模型
-  - `svc cover --user-id <id> --song <path> [--key 0]` → 生成翻唱
-- [ ] 支持进度显示
+- [x] 使用 `argparse` 实现：
+  - `python cli.py train --user-id <id> --audio-dir <dir>` → 训练用户模型
+  - `python cli.py cover --user-id <id> --song <path> [--key 0]` → 生成翻唱
+- [x] train 支持 `--skip-preprocess/extract/train/index` 断点续跑
+- [x] cover 支持 `--key / --f0-method / --index-rate / --protect / --split-audio / --vocal-gain / --inst-gain / --bitrate / --device`
 - [ ] 验证：端到端跑一次 CLI 命令，产出成品
 
 ---
@@ -226,43 +227,54 @@ free-svc/
 
 ## 当前状态
 
-| 里程碑                | 状态                                      |
-| --------------------- | ----------------------------------------- |
-| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.5 脚本完成 ✅，待验证） |
-| M2 脚本工具化         | 🔲 未开始                                 |
-| M3 后端 API 服务      | 🔲 未开始                                 |
-| M4 前端页面           | 🔲 未开始                                 |
-| M5 工程化上线         | 🔲 未开始                                 |
+| 里程碑                | 状态                                           |
+| --------------------- | ---------------------------------------------- |
+| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.6 脚本完成 ✅，待验证）      |
+| M2 脚本工具化         | � 进行中（Step 2.1-2.3 完成 ✅，待端到端验证） |
+| M3 后端 API 服务      | 🔲 未开始                                      |
+| M4 前端页面           | 🔲 未开始                                      |
+| M5 工程化上线         | 🔲 未开始                                      |
 
 ---
 
 ## 下一步行动
 
-**当前进度 → M1 Step 1.5：RVC v2 推理脚本（脚本已完成，待验证）**
+**当前进度 → M1 Step 1.6 + M2 脚本工具化（脚本已完成，待端到端验证）**
 
 已完成：
 
 - ✅ AutoDL RTX 4090 实例创建并配置完毕
 - ✅ Applio 克隆 + 依赖安装（`/root/autodl-tmp/Applio`）
 - ✅ 预训练模型权重全部下载完成
-- ✅ pip 清华镜像 + HuggingFace 镜像（hf-mirror.com）配置完成
 - ✅ 本地 Python 3.10.14 venv（`.venv/`）+ PyTorch 2.10.0 + MPS 验证通过
-- ✅ Applio 克隆至 `vendor/Applio/`，推理侧依赖安装完成
-- ✅ Demucs 4.0.1、ffmpeg 8.0.1、pydub、torchcodec 安装完成
-- ✅ rmvpe.pt（173MB）+ contentvec pytorch_model.bin（361MB）下载完成
-- ✅ `scripts/preprocess.py` 编写完成（mono 40kHz、去静音、3~10s 切片、输出到 `data/users/{user_id}/slices/`）
-- ✅ `scripts/train.py` 编写完成（preprocess → extract → train → index 四步流水线）
-- ✅ `scripts/separate.py` 编写完成并验证通过（Demucs htdemucs_ft，ogg 输入，vocal.wav + inst.wav 输出正常）
-- ✅ `scripts/infer.py` 编写完成（调用 Applio VoiceConverter，rmvpe F0，支持 --key / --index-rate / --split-audio 等参数）
+- ✅ `scripts/preprocess.py` — mono 40kHz、去静音、3~10s 切片
+- ✅ `scripts/train.py` — preprocess → extract → train → index 四步流水线
+- ✅ `scripts/separate.py` — Demucs htdemucs_ft，vocal.wav + inst.wav 输出（已验证）
+- ✅ `scripts/infer.py` — Applio VoiceConverter，rmvpe F0，支持 --key / --index-rate / --split-audio
+- ✅ `scripts/mix.py` — RMS 归一化、时间对齐、立体声合并、320kbps MP3 导出
+- ✅ `svc/` 核心库 — 五个模块全部重构为可导入 Python 模块，带类型签名
+- ✅ `cli.py` — `train` / `cover` 两个子命令，argparse 实现，支持完整参数配置
 
-**下一步 → M1 Step 1.5 验证：用训练好的模型跑一次推理**
+**下一步 → 端到端验证：用 CLI 跑一次完整翻唱流程**
 
 ```bash
+# Step 1: 训练（如已有模型可跳过）
+python cli.py train --user-id <id> --audio-dir raw/<id>
+
+# Step 2: 生成翻唱
+python cli.py cover --user-id <id> --song songs/my_song.mp3
+
+# 或分步验证
 python scripts/infer.py \
     --vocal  data/separated/<song>/vocal.wav \
     --model  models/<user_id>/model.pth \
     --index  models/<user_id>/model.index \
     --out    data/separated/<song>/user_vocal.wav
+
+python scripts/mix.py \
+    --vocal  data/separated/<song>/user_vocal.wav \
+    --inst   data/separated/<song>/inst.wav \
+    --out    data/output/<song>_cover.mp3
 ```
 
-验证要点：试听 `user_vocal.wav`，确认音色已替换且旋律保持。
+验证要点：完整试听最终 MP3，确认音色替换正确、旋律保持、音量平衡。
