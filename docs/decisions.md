@@ -164,13 +164,21 @@ Demucs v4（`htdemucs_ft`）是一个**基于混合 Transformer 的音源分离�
 
 ## 5. 基础设施决策
 
-| 项目          | 决策                                      |
-| ------------- | ----------------------------------------- |
-| 开发机器      | macOS（M 系列芯片），用于预处理和代码开发 |
-| 训练 / 推理   | 远程 NVIDIA GPU（推荐 RunPod / vast.ai）  |
-| 最低 GPU 显存 | 6GB（推荐 8GB+ 以保证训练稳定）           |
-| Python 版本   | 3.10                                      |
-| PyTorch 版本  | 2.x，配合 CUDA 11.8 或 12.1               |
+| 项目          | 决策                                                                 |
+| ------------- | -------------------------------------------------------------------- |
+| 开发机器      | MacBook Pro M4 Pro（14 核 CPU，48GB 统一内存），用于预处理和代码开发 |
+| 训练          | 远程 NVIDIA GPU（推荐 RunPod / vast.ai，RTX 3090/4090）              |
+| 推理（本地）  | MacBook Pro M4 Pro，通过 PyTorch MPS 后端加速                        |
+| 最低 GPU 显存 | 6GB（推荐 8GB+ 以保证训练稳定）                                      |
+| Python 版本   | 3.10（本地需通过 pyenv/conda 单独创建虚拟环境，系统 Python 为 3.14） |
+| PyTorch 版本  | 训练侧：2.x 配合 CUDA 11.8 或 12.1；推理侧：2.x 标准版（含 MPS）     |
+
+**推理侧本地化决策说明：**
+
+- M4 Pro 48GB 统一内存（CPU/GPU 共享），等效于 48GB 显存，远超 RVC v2 推理所需（2~4GB）
+- PyTorch MPS 后端支持 Apple Silicon GPU 加速，Demucs v4 和 RVC v2 推理均可利用
+- 训练完成后，将 `.pth` + `.index` 文件下载到本地，Step 1.4（人声分离）→ Step 1.5（RVC 推理）→ Step 1.6（混音）全部在本地执行
+- 仅 Step 1.3（RVC v2 训练）需要远程 GPU
 
 ---
 

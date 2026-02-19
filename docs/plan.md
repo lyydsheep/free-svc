@@ -1,7 +1,7 @@
 # free-svc 项目执行计划
 
 > 目标：构建一个 SVC（歌声转换）服务，用户上传自己的声音样本，系统学习其音色，并将任意歌曲转换为该用户的声音演唱版本。
-> 最后更新：2026-02-19
+> 最后更新：2026-02-19（Step 1.1 远程环境配置完成）
 
 ---
 
@@ -24,15 +24,30 @@ M1 本地 Pipeline 跑通
 
 ### Step 1.1 — 环境搭建
 
-- [ ] 在远程 GPU 机器（RunPod / vast.ai）上创建实例（推荐 RTX 3090 / 4090，24GB 显存）
-- [ ] 安装 Python 3.10、CUDA 11.8 或 12.1、PyTorch 2.x
-- [ ] 克隆 Applio（RVC v2 fork）仓库并安装依赖
-- [ ] 安装 Demucs v4：`pip install demucs`
-- [ ] 安装 ffmpeg、pydub
-- [ ] 下载预训练底模：RVC v2 40k 采样率版本（`pretrained_v2/`）
-- [ ] 下载 RMVPE 音高提取模型权重（`rmvpe.pt`）
-- [ ] 下载 HuBERT 特征提取模型权重（`hubert_base.pt`）
+**远程 GPU 环境（仅用于训练，Step 1.3）：**
+
+> 使用 AutoDL 平台（国内算力平台，支持支付宝/微信支付）
+> 实例规格：RTX 4090 · 24GB 显存 · CUDA 12.1 · PyTorch 2.10.0+cu128
+> 实例路径：`/root/autodl-tmp/Applio`
+
+- [x] 在 AutoDL 上创建实例（RTX 4090，24GB 显存）
+- [x] 安装 Python 3.12.3、CUDA 12.1、PyTorch 2.10.0+cu128
+- [x] 克隆 Applio（RVC v2 fork）仓库并安装依赖（跳过 torch 相关包，使用实例预装版本）
+- [x] 下载预训练底模：RVC v2 40k 采样率版本（`pretrained_v2/D40k.pth` / `G40k.pth` / `f0D40k.pth` / `f0G40k.pth`）
+- [x] 下载 RMVPE 音高提取模型权重（`rmvpe.pt`，173 MB）
+- [x] 下载 HuBERT 特征提取模型权重（`hubert_base.pt`，181 MB）
 - [ ] 验证：运行 Applio 自带的 WebUI，确认环境无误
+
+**本地环境（用于推理，Step 1.4 ~ 1.6，MacBook Pro M4 Pro）：**
+
+- [ ] 使用 pyenv 或 conda 创建 Python 3.10 虚拟环境（系统 Python 为 3.14，不兼容）
+- [ ] 安装 PyTorch 2.x 标准版（macOS 上 MPS 后端已内置）
+- [ ] 克隆 Applio 仓库并安装推理侧依赖
+- [ ] 安装 Demucs v4：`pip install demucs`
+- [ ] 安装 ffmpeg：`brew install ffmpeg`
+- [ ] 安装 pydub：`pip install pydub`
+- [ ] 下载 RMVPE、HuBERT 模型权重（推理侧同样需要）
+- [ ] 验证：`python -c "import torch; print(torch.backends.mps.is_available())"` 输出 `True`
 
 ### Step 1.2 — 用户音频预处理脚本（`scripts/preprocess.py`）
 
@@ -210,20 +225,30 @@ free-svc/
 
 ## 当前状态
 
-| 里程碑                | 状态      |
-| --------------------- | --------- |
-| M1 本地 Pipeline 跑通 | 🔲 未开始 |
-| M2 脚本工具化         | 🔲 未开始 |
-| M3 后端 API 服务      | 🔲 未开始 |
-| M4 前端页面           | 🔲 未开始 |
-| M5 工程化上线         | 🔲 未开始 |
+| 里程碑                | 状态                              |
+| --------------------- | --------------------------------- |
+| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.1 远程环境 ✅） |
+| M2 脚本工具化         | 🔲 未开始                         |
+| M3 后端 API 服务      | 🔲 未开始                         |
+| M4 前端页面           | 🔲 未开始                         |
+| M5 工程化上线         | 🔲 未开始                         |
 
 ---
 
 ## 下一步行动
 
-**立即开始 → M1 Step 1.1：环境搭建**
+**当前进度 → M1 Step 1.1：环境搭建（远程环境已完成）**
 
-1. 在 RunPod / vast.ai 上租一台 GPU 实例
-2. 克隆 Applio 仓库
-3. 安装所有依赖并验证环境
+已完成：
+
+- ✅ AutoDL RTX 4090 实例创建并配置完毕
+- ✅ Applio 克隆 + 依赖安装（`/root/autodl-tmp/Applio`）
+- ✅ 预训练模型权重全部下载完成
+- ✅ pip 清华镜像 + HuggingFace 镜像（hf-mirror.com）配置完成
+
+**下一步 → M1 Step 1.1：本地环境搭建（MacBook Pro M4 Pro）**
+
+1. 使用 conda 创建 Python 3.10 虚拟环境
+2. 安装 PyTorch（MPS 后端）、Applio 推理依赖
+3. 安装 Demucs v4、ffmpeg、pydub
+4. 验证 MPS 可用
