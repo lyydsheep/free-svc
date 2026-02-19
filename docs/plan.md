@@ -1,7 +1,7 @@
 # free-svc 项目执行计划
 
 > 目标：构建一个 SVC（歌声转换）服务，用户上传自己的声音样本，系统学习其音色，并将任意歌曲转换为该用户的声音演唱版本。
-> 最后更新：2026-02-19（Step 1.2 用户音频预处理脚本完成）
+> 最后更新：2026-02-19（Step 1.3 RVC v2 训练脚本完成）
 
 ---
 
@@ -62,13 +62,13 @@ M1 本地 Pipeline 跑通
 
 ### Step 1.3 — RVC v2 训练脚本（`scripts/train.py`）
 
-- [ ] 输入：预处理后的音频切片目录 + user_id
-- [ ] 调用 Applio 训练流程：
+- [x] 输入：预处理后的音频切片目录 + user_id
+- [x] 调用 Applio 训练流程：
   - 特征提取（HuBERT → `.npy` 特征文件）
   - 音高提取（RMVPE → F0 文件）
   - 训练（基于 RVC v2 40k 底模微调，epochs=200）
   - 构建 FAISS 索引（`.index` 文件）
-- [ ] 输出：`models/{user_id}/model.pth` + `models/{user_id}/model.index`
+- [x] 输出：`models/{user_id}/model.pth` + `models/{user_id}/model.index`
 - [ ] 验证：用训练好的模型对一段测试音频做推理，听音色是否接近
 
 ### Step 1.4 — 歌曲人声分离脚本（`scripts/separate.py`）
@@ -226,19 +226,19 @@ free-svc/
 
 ## 当前状态
 
-| 里程碑                | 状态                              |
-| --------------------- | --------------------------------- |
-| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.2 全部完成 ✅） |
-| M2 脚本工具化         | 🔲 未开始                         |
-| M3 后端 API 服务      | 🔲 未开始                         |
-| M4 前端页面           | 🔲 未开始                         |
-| M5 工程化上线         | 🔲 未开始                         |
+| 里程碑                | 状态                                      |
+| --------------------- | ----------------------------------------- |
+| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.3 脚本完成，待验证 ✅） |
+| M2 脚本工具化         | 🔲 未开始                                 |
+| M3 后端 API 服务      | 🔲 未开始                                 |
+| M4 前端页面           | 🔲 未开始                                 |
+| M5 工程化上线         | 🔲 未开始                                 |
 
 ---
 
 ## 下一步行动
 
-**当前进度 → M1 Step 1.2：用户音频预处理脚本（全部完成）**
+**当前进度 → M1 Step 1.3：RVC v2 训练脚本（脚本完成，待在 GPU 机器上验证）**
 
 已完成：
 
@@ -251,9 +251,11 @@ free-svc/
 - ✅ Demucs 4.0.1、ffmpeg 8.0.1、pydub 安装完成
 - ✅ rmvpe.pt（173MB）+ contentvec pytorch_model.bin（361MB）下载完成
 - ✅ `scripts/preprocess.py` 编写完成（mono 40kHz、去静音、3~10s 切片、输出到 `data/users/{user_id}/slices/`）
+- ✅ `scripts/train.py` 编写完成（preprocess → extract → train → index 四步流水线）
 
-**下一步 → M1 Step 1.3：RVC v2 训练脚本（`scripts/train.py`）**
+**下一步 → M1 Step 1.3 验证：在 AutoDL GPU 机器上跑通训练**
 
-1. 编写 `scripts/train.py`
-2. 调用 Applio 训练流程（特征提取 → 音高提取 → 训练 → FAISS 索引）
-3. 输出 `models/{user_id}/model.pth` + `models/{user_id}/model.index`
+1. 将 `scripts/train.py` 上传到 AutoDL 实例（`/root/autodl-tmp/free-svc/`）
+2. 准备用户音频切片（先在本地跑 `preprocess.py`，再上传 `data/users/{user_id}/slices/`）
+3. 执行训练：`python scripts/train.py --user-id <id> --gpu 0 --epochs 200`
+4. 验证：用训练好的模型对一段测试音频做推理，听音色是否接近
