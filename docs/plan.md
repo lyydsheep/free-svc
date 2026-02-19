@@ -1,7 +1,7 @@
 # free-svc 项目执行计划
 
 > 目标：构建一个 SVC（歌声转换）服务，用户上传自己的声音样本，系统学习其音色，并将任意歌曲转换为该用户的声音演唱版本。
-> 最后更新：2026-02-19（Step 1.4 验证通过，vocal.wav + inst.wav 分离成功）
+> 最后更新：2026-02-19（Step 1.5 脚本编写完成，待验证）
 
 ---
 
@@ -82,14 +82,14 @@ M1 本地 Pipeline 跑通
 
 ### Step 1.5 — RVC v2 推理脚本（`scripts/infer.py`）
 
-- [ ] 输入：`vocal.wav` + 用户模型路径（`.pth` + `.index`）
-- [ ] 调用 Applio 推理接口，参数：
+- [x] 输入：`vocal.wav` + 用户模型路径（`.pth` + `.index`）
+- [x] 调用 Applio 推理接口，参数：
   - `f0_method = rmvpe`
-  - `f0_up_key = 0`（默认不移调）
+  - `pitch = 0`（默认不移调，支持 `--key` 参数调整）
   - `index_rate = 0.75`
-  - `filter_radius = 3`
-  - `rms_mix_rate = 0.25`
-- [ ] 输出：`user_vocal.wav`
+  - `volume_envelope = 1.0`
+  - `protect = 0.5`
+- [x] 输出：`user_vocal.wav`
 - [ ] 验证：试听转换后的人声，确认音色已替换且旋律保持
 
 ### Step 1.6 — 混音脚本（`scripts/mix.py`）
@@ -226,19 +226,19 @@ free-svc/
 
 ## 当前状态
 
-| 里程碑                | 状态                                           |
-| --------------------- | ---------------------------------------------- |
-| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.4 完成 ✅，Step 1.5 待开始） |
-| M2 脚本工具化         | 🔲 未开始                                      |
-| M3 后端 API 服务      | 🔲 未开始                                      |
-| M4 前端页面           | 🔲 未开始                                      |
-| M5 工程化上线         | 🔲 未开始                                      |
+| 里程碑                | 状态                                      |
+| --------------------- | ----------------------------------------- |
+| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.5 脚本完成 ✅，待验证） |
+| M2 脚本工具化         | 🔲 未开始                                 |
+| M3 后端 API 服务      | 🔲 未开始                                 |
+| M4 前端页面           | 🔲 未开始                                 |
+| M5 工程化上线         | 🔲 未开始                                 |
 
 ---
 
 ## 下一步行动
 
-**当前进度 → M1 Step 1.5：RVC v2 推理脚本（待开始）**
+**当前进度 → M1 Step 1.5：RVC v2 推理脚本（脚本已完成，待验证）**
 
 已完成：
 
@@ -253,10 +253,16 @@ free-svc/
 - ✅ `scripts/preprocess.py` 编写完成（mono 40kHz、去静音、3~10s 切片、输出到 `data/users/{user_id}/slices/`）
 - ✅ `scripts/train.py` 编写完成（preprocess → extract → train → index 四步流水线）
 - ✅ `scripts/separate.py` 编写完成并验证通过（Demucs htdemucs_ft，ogg 输入，vocal.wav + inst.wav 输出正常）
+- ✅ `scripts/infer.py` 编写完成（调用 Applio VoiceConverter，rmvpe F0，支持 --key / --index-rate / --split-audio 等参数）
 
-**下一步 → M1 Step 1.5：编写 RVC v2 推理脚本**
+**下一步 → M1 Step 1.5 验证：用训练好的模型跑一次推理**
 
-1. 编写 `scripts/infer.py`，调用 Applio 推理接口
-2. 输入：`vocal.wav` + 用户模型路径（`.pth` + `.index`）
-3. 输出：`user_vocal.wav`
-4. 验证：试听转换后的人声，确认音色已替换且旋律保持
+```bash
+python scripts/infer.py \
+    --vocal  data/separated/<song>/vocal.wav \
+    --model  models/<user_id>/model.pth \
+    --index  models/<user_id>/model.index \
+    --out    data/separated/<song>/user_vocal.wav
+```
+
+验证要点：试听 `user_vocal.wav`，确认音色已替换且旋律保持。
