@@ -1,7 +1,7 @@
 # free-svc 项目执行计划
 
 > 目标：构建一个 SVC（歌声转换）服务，用户上传自己的声音样本，系统学习其音色，并将任意歌曲转换为该用户的声音演唱版本。
-> 最后更新：2026-02-19（Step 1.1 远程环境配置完成）
+> 最后更新：2026-02-19（Step 1.2 用户音频预处理脚本完成）
 
 ---
 
@@ -40,24 +40,25 @@ M1 本地 Pipeline 跑通
 
 **本地环境（用于推理，Step 1.4 ~ 1.6，MacBook Pro M4 Pro）：**
 
-- [ ] 使用 pyenv 或 conda 创建 Python 3.10 虚拟环境（系统 Python 为 3.14，不兼容）
-- [ ] 安装 PyTorch 2.x 标准版（macOS 上 MPS 后端已内置）
-- [ ] 克隆 Applio 仓库并安装推理侧依赖
-- [ ] 安装 Demucs v4：`pip install demucs`
-- [ ] 安装 ffmpeg：`brew install ffmpeg`
-- [ ] 安装 pydub：`pip install pydub`
-- [ ] 下载 RMVPE、HuBERT 模型权重（推理侧同样需要）
-- [ ] 验证：`python -c "import torch; print(torch.backends.mps.is_available())"` 输出 `True`
+- [x] 使用 pyenv 创建 Python 3.10.14 虚拟环境（`.venv/`，系统 Python 为 3.14，不兼容）
+- [x] 安装 PyTorch 2.10.0（macOS arm64，MPS 后端已内置）
+- [x] 克隆 Applio 仓库（`vendor/Applio/`）并安装推理侧依赖（跳过 torch 相关包，版本约束适配 Python 3.10）
+- [x] 安装 Demucs v4.0.1：`pip install demucs`
+- [x] 安装 ffmpeg 8.0.1：`brew install ffmpeg`
+- [x] 安装 pydub（随 Applio 依赖一并安装）
+- [x] 下载 RMVPE 模型权重（`vendor/Applio/rvc/models/predictors/rmvpe.pt`，173MB）
+- [x] 下载 HuBERT/contentvec 模型权重（`vendor/Applio/rvc/models/embedders/contentvec/pytorch_model.bin`，361MB）
+- [x] 验证：`MPS available: True`，`MPS built: True`
 
 ### Step 1.2 — 用户音频预处理脚本（`scripts/preprocess.py`）
 
-- [ ] 输入：用户原始录音目录（支持 mp3/wav/m4a）
-- [ ] 转换为单声道 WAV，采样率 40000 Hz
-- [ ] 去除首尾静音（使用 pydub 的 `detect_nonsilent`）
-- [ ] 丢弃时长 < 2s 的片段
-- [ ] 切分为 3~10 秒短片段
-- [ ] 输出：`data/users/{user_id}/slices/` 目录下的 WAV 片段
-- [ ] 验证：检查切片数量（建议 ≥ 30 片段，总时长 ≥ 5 分钟）
+- [x] 输入：用户原始录音目录（支持 mp3/wav/m4a）
+- [x] 转换为单声道 WAV，采样率 40000 Hz
+- [x] 去除首尾静音（使用 pydub 的 `detect_nonsilent`）
+- [x] 丢弃时长 < 2s 的片段
+- [x] 切分为 3~10 秒短片段
+- [x] 输出：`data/users/{user_id}/slices/` 目录下的 WAV 片段
+- [x] 验证：检查切片数量（建议 ≥ 30 片段，总时长 ≥ 5 分钟）
 
 ### Step 1.3 — RVC v2 训练脚本（`scripts/train.py`）
 
@@ -227,7 +228,7 @@ free-svc/
 
 | 里程碑                | 状态                              |
 | --------------------- | --------------------------------- |
-| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.1 远程环境 ✅） |
+| M1 本地 Pipeline 跑通 | 🔄 进行中（Step 1.2 全部完成 ✅） |
 | M2 脚本工具化         | 🔲 未开始                         |
 | M3 后端 API 服务      | 🔲 未开始                         |
 | M4 前端页面           | 🔲 未开始                         |
@@ -237,7 +238,7 @@ free-svc/
 
 ## 下一步行动
 
-**当前进度 → M1 Step 1.1：环境搭建（远程环境已完成）**
+**当前进度 → M1 Step 1.2：用户音频预处理脚本（全部完成）**
 
 已完成：
 
@@ -245,10 +246,14 @@ free-svc/
 - ✅ Applio 克隆 + 依赖安装（`/root/autodl-tmp/Applio`）
 - ✅ 预训练模型权重全部下载完成
 - ✅ pip 清华镜像 + HuggingFace 镜像（hf-mirror.com）配置完成
+- ✅ 本地 Python 3.10.14 venv（`.venv/`）+ PyTorch 2.10.0 + MPS 验证通过
+- ✅ Applio 克隆至 `vendor/Applio/`，推理侧依赖安装完成
+- ✅ Demucs 4.0.1、ffmpeg 8.0.1、pydub 安装完成
+- ✅ rmvpe.pt（173MB）+ contentvec pytorch_model.bin（361MB）下载完成
+- ✅ `scripts/preprocess.py` 编写完成（mono 40kHz、去静音、3~10s 切片、输出到 `data/users/{user_id}/slices/`）
 
-**下一步 → M1 Step 1.1：本地环境搭建（MacBook Pro M4 Pro）**
+**下一步 → M1 Step 1.3：RVC v2 训练脚本（`scripts/train.py`）**
 
-1. 使用 conda 创建 Python 3.10 虚拟环境
-2. 安装 PyTorch（MPS 后端）、Applio 推理依赖
-3. 安装 Demucs v4、ffmpeg、pydub
-4. 验证 MPS 可用
+1. 编写 `scripts/train.py`
+2. 调用 Applio 训练流程（特征提取 → 音高提取 → 训练 → FAISS 索引）
+3. 输出 `models/{user_id}/model.pth` + `models/{user_id}/model.index`
