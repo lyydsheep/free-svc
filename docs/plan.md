@@ -1,0 +1,229 @@
+# free-svc 项目执行计划
+
+> 目标：构建一个 SVC（歌声转换）服务，用户上传自己的声音样本，系统学习其音色，并将任意歌曲转换为该用户的声音演唱版本。
+> 最后更新：2026-02-19
+
+---
+
+## 里程碑总览
+
+```
+M1 本地 Pipeline 跑通
+    └─ M2 脚本工具化
+           └─ M3 后端 API 服务
+                  └─ M4 前端页面
+                         └─ M5 工程化上线
+```
+
+---
+
+## Milestone 1：本地 Pipeline 跑通（核心链路验证）
+
+> **目标：** 不做任何服务化，只在本地/远程 GPU 机器上，从原始音频到最终翻唱成品跑通一次完整流程。
+> **交付物：** 能产出一首完整翻唱 mp3 的本地脚本集合。
+
+### Step 1.1 — 环境搭建
+
+- [ ] 在远程 GPU 机器（RunPod / vast.ai）上创建实例（推荐 RTX 3090 / 4090，24GB 显存）
+- [ ] 安装 Python 3.10、CUDA 11.8 或 12.1、PyTorch 2.x
+- [ ] 克隆 Applio（RVC v2 fork）仓库并安装依赖
+- [ ] 安装 Demucs v4：`pip install demucs`
+- [ ] 安装 ffmpeg、pydub
+- [ ] 下载预训练底模：RVC v2 40k 采样率版本（`pretrained_v2/`）
+- [ ] 下载 RMVPE 音高提取模型权重（`rmvpe.pt`）
+- [ ] 下载 HuBERT 特征提取模型权重（`hubert_base.pt`）
+- [ ] 验证：运行 Applio 自带的 WebUI，确认环境无误
+
+### Step 1.2 — 用户音频预处理脚本（`scripts/preprocess.py`）
+
+- [ ] 输入：用户原始录音目录（支持 mp3/wav/m4a）
+- [ ] 转换为单声道 WAV，采样率 40000 Hz
+- [ ] 去除首尾静音（使用 pydub 的 `detect_nonsilent`）
+- [ ] 丢弃时长 < 2s 的片段
+- [ ] 切分为 3~10 秒短片段
+- [ ] 输出：`data/users/{user_id}/slices/` 目录下的 WAV 片段
+- [ ] 验证：检查切片数量（建议 ≥ 30 片段，总时长 ≥ 5 分钟）
+
+### Step 1.3 — RVC v2 训练脚本（`scripts/train.py`）
+
+- [ ] 输入：预处理后的音频切片目录 + user_id
+- [ ] 调用 Applio 训练流程：
+  - 特征提取（HuBERT → `.npy` 特征文件）
+  - 音高提取（RMVPE → F0 文件）
+  - 训练（基于 RVC v2 40k 底模微调，epochs=200）
+  - 构建 FAISS 索引（`.index` 文件）
+- [ ] 输出：`models/{user_id}/model.pth` + `models/{user_id}/model.index`
+- [ ] 验证：用训练好的模型对一段测试音频做推理，听音色是否接近
+
+### Step 1.4 — 歌曲人声分离脚本（`scripts/separate.py`）
+
+- [ ] 输入：歌曲文件路径（mp3/wav）
+- [ ] 调用 Demucs v4（`htdemucs_ft` 模型）进行分离
+- [ ] 输出：
+  - `vocal.wav`（原唱人声）
+  - `inst.wav`（鼓 + 贝斯 + 其他乐器合并）
+- [ ] 验证：试听分离效果，确认人声与伴奏分离干净
+
+### Step 1.5 — RVC v2 推理脚本（`scripts/infer.py`）
+
+- [ ] 输入：`vocal.wav` + 用户模型路径（`.pth` + `.index`）
+- [ ] 调用 Applio 推理接口，参数：
+  - `f0_method = rmvpe`
+  - `f0_up_key = 0`（默认不移调）
+  - `index_rate = 0.75`
+  - `filter_radius = 3`
+  - `rms_mix_rate = 0.25`
+- [ ] 输出：`user_vocal.wav`
+- [ ] 验证：试听转换后的人声，确认音色已替换且旋律保持
+
+### Step 1.6 — 混音脚本（`scripts/mix.py`）
+
+- [ ] 输入：`user_vocal.wav` + `inst.wav`
+- [ ] 音量归一化（将两轨 RMS 对齐）
+- [ ] 时间对齐检查（确认时长一致）
+- [ ] 合并为立体声输出
+- [ ] 导出为 `final_output.mp3`（320kbps）
+- [ ] 验证：完整试听最终成品
+
+---
+
+## Milestone 2：脚本工具化（CLI 封装）
+
+> **目标：** 将 M1 的各个脚本封装为统一的命令行工具，便于后续服务化调用。
+> **交付物：** `svc` CLI 工具，支持 `train` 和 `cover` 两个子命令。
+
+### Step 2.1 — 项目结构整理
+
+```
+free-svc/
+├── svc/                    # 核心库
+│   ├── __init__.py
+│   ├── preprocess.py       # 音频预处理
+│   ├── train.py            # 训练封装
+│   ├── separate.py         # 人声分离
+│   ├── infer.py            # RVC 推理
+│   └── mix.py              # 混音
+├── cli.py                  # CLI 入口
+├── scripts/                # 原始调试脚本（保留）
+├── models/                 # 用户模型存储
+├── data/                   # 临时数据
+├── docs/
+│   ├── decisions.md
+│   └── plan.md
+├── requirements.txt
+└── README.md
+```
+
+### Step 2.2 — 封装核心库（`svc/` 模块）
+
+- [ ] 将 M1 各脚本重构为可导入的 Python 模块
+- [ ] 统一错误处理和日志输出
+- [ ] 每个函数有明确的输入/输出类型签名
+
+### Step 2.3 — CLI 入口（`cli.py`）
+
+- [ ] 使用 `click` 或 `argparse` 实现：
+  - `svc train --user-id <id> --audio-dir <dir>` → 训练用户模型
+  - `svc cover --user-id <id> --song <path> [--key 0]` → 生成翻唱
+- [ ] 支持进度显示
+- [ ] 验证：端到端跑一次 CLI 命令，产出成品
+
+---
+
+## Milestone 3：后端 API 服务（异步任务）
+
+> **目标：** 将 CLI 工具封装为可被前端调用的 HTTP API，支持异步长任务。
+> **交付物：** 可运行的 FastAPI 服务 + 任务队列。
+
+### Step 3.1 — 技术选型确认
+
+- FastAPI（HTTP 框架）
+- Celery + Redis（异步任务队列）
+- 本地文件系统 / MinIO（文件存储，MVP 阶段用本地即可）
+
+### Step 3.2 — API 接口设计
+
+| 接口                          | 方法 | 说明                                  |
+| ----------------------------- | ---- | ------------------------------------- |
+| `/api/users/{user_id}/train`  | POST | 上传音频，触发训练任务                |
+| `/api/cover`                  | POST | 上传歌曲 + 指定 user_id，触发翻唱任务 |
+| `/api/tasks/{task_id}`        | GET  | 查询任务状态（排队/处理中/完成/失败） |
+| `/api/tasks/{task_id}/result` | GET  | 下载翻唱结果文件                      |
+
+### Step 3.3 — 实现步骤
+
+- [ ] 搭建 FastAPI 项目骨架
+- [ ] 集成 Celery + Redis
+- [ ] 实现文件上传接口（multipart/form-data）
+- [ ] 将 `svc.train` 和 `svc.cover` 封装为 Celery Task
+- [ ] 实现任务状态查询接口
+- [ ] 实现结果文件下载接口
+- [ ] 验证：用 curl / Postman 完整测试一次训练 + 翻唱流程
+
+---
+
+## Milestone 4：前端页面
+
+> **目标：** 提供可操作的 Web UI，让用户完整体验上传 → 训练 → 翻唱 → 下载。
+> **交付物：** 可用的前端页面（React 或纯 HTML 均可，MVP 阶段不追求美观）。
+
+### Step 4.1 — 页面功能清单
+
+- [ ] **声音注册页**：上传多段录音 → 触发训练 → 显示训练进度
+- [ ] **翻唱页**：选择已注册的声音 + 上传歌曲 → 触发翻唱 → 显示进度
+- [ ] **结果页**：在线试听 + 下载按钮
+
+### Step 4.2 — 实现步骤
+
+- [ ] 搭建前端项目（React + Vite 或直接用 HTML/JS）
+- [ ] 实现文件上传组件（支持拖拽）
+- [ ] 实现任务进度轮询（每 3 秒查询一次任务状态）
+- [ ] 实现音频播放器（试听结果）
+- [ ] 联调前后端接口
+
+---
+
+## Milestone 5：工程化上线
+
+> **目标：** 让服务真正可用、可扩展、可监控。
+> **交付物：** Docker 化部署方案 + 基础监控。
+
+### Step 5.1 — 容器化
+
+- [ ] 编写 `Dockerfile`（CPU 版本用于 API 服务，GPU 版本用于 Worker）
+- [ ] 编写 `docker-compose.yml`（API + Worker + Redis + Nginx）
+- [ ] 验证：docker-compose up 后完整流程可用
+
+### Step 5.2 — GPU 资源控制
+
+- [ ] Worker 并发数限制为 1（避免多任务同时占用 GPU 爆显存）
+- [ ] 任务队列优先级：推理任务 > 训练任务（推理更快，用户等待更短）
+
+### Step 5.3 — 基础工程保障
+
+- [ ] 结构化日志（JSON 格式，便于后续接入日志平台）
+- [ ] 任务超时机制（训练 > 30min 自动失败，推理 > 10min 自动失败）
+- [ ] 文件清理策略（临时文件 24h 后自动删除）
+- [ ] 限流（同一用户同时只能有 1 个训练任务在队列中）
+
+---
+
+## 当前状态
+
+| 里程碑                | 状态      |
+| --------------------- | --------- |
+| M1 本地 Pipeline 跑通 | 🔲 未开始 |
+| M2 脚本工具化         | 🔲 未开始 |
+| M3 后端 API 服务      | 🔲 未开始 |
+| M4 前端页面           | 🔲 未开始 |
+| M5 工程化上线         | 🔲 未开始 |
+
+---
+
+## 下一步行动
+
+**立即开始 → M1 Step 1.1：环境搭建**
+
+1. 在 RunPod / vast.ai 上租一台 GPU 实例
+2. 克隆 Applio 仓库
+3. 安装所有依赖并验证环境
